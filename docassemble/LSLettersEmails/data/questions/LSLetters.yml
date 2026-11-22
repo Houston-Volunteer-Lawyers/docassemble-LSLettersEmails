@@ -1,24 +1,7 @@
-include: 
+
+include:
   - docassemble.LegalServerLink:data/questions/LSLink.yml 
-  - docassemble.gbls:basic-questions-gbls.yml
-  - docassemble.LSLettersEmails:LSLetters-customize.yml
-  - docassemble.LSLettersEmails:LSLetters-questions.yml
-  
----
-modules:
-  - .greeting
-  - docassemble.base.util
----
-features:
-  use catchall: True
----
-objects:
-  - clientmessage: DAObject
-  - pbadvocate: Individual
-  - LSCase: Individual
-  - sender: Individual
-  - initiator: Individual
-  - postalmethods: Individual
+
 ---
 metadata:
   title: |
@@ -26,234 +9,479 @@ metadata:
   short title: |
     LS Letters
   description: |
-    This interview guides a Legal Server user in 
-      sending letters or emails to clients and advocates.
+    This interview guides a LegalServer user in sending letters
+    or emails to clients, advocates, and pro bono volunteers.
   authors:
-    - name: Michael Hofrichter
+    - name: Houston Volunteer Lawyers
       organization: Houston Volunteer Lawyers
-  revision_date: 2019-10-24
-  tags: 
-    - "sidebar_assignment_program"
-    - "Legalserver"
-    - "Staff"
-    - "everyone"
-    - "Everyone"
-    - "Letters"
-    - "Emails"
+  revision_date: 2026-11-22
+  require login: True
+  tags:
+    - Legalserver
+    - Staff
+    - Letters
+    - Emails
+
+---
+features:
+  use catchall: True
+  temporary session: true
+
 ---
 comment: |
-  If this is not a separate objects block, it will create an error condition.
+  Catchall features are enabled to identify variables that are not
+  populated by the LegalServer data transfer.
+  Missing variables will generate questions instead of errors.
+
+---
 objects:
-  - ls_fields: |
-      LegalServerFields.using(redis_secret=redis_secret,redis_key=redis_key,client=client,advocate=advocate,
-        pbadvocate=pbadvocate,initiator=initiator)
+  - client_message: DAObject
+  - recipient: Individual
+  - sender: Individual
+  - postalmethods: Individual
+
 ---
 mandatory: True
 code: |
+  # Initialize LegalServer data
+  checked_for_stashed_data
+  set_legalserver_site
 
-  menu_items = [ action_menu_item('Review Answers', 'review_answers') ]
-  LSCase.name.first
-  initiator_email_checked
-  clientmessage.recipient
-  if clientmessage.recipient == "client":
-    if client.language == "es" or client.language == "en" or client.language == "zo" or client.language == "vi":
-      clientmessage.language = client.language
-    else: 
-      clientmessage.language
-  else: 
-    clientmessage.language = "en"
-  if clientmessage.method == "Letter":
-    send_via_postalmethods
-    
-  clientmessage.textoption
-  if correct_letter_text == False:
-    undefine('clientmessage.text')
-    undefine('correct_letter_text')
-    undefine('clientmessage.textoption')
-  clientmessage.text
-  
-  # client address needs to move over. 
-  if clientmessage.method == "Email":
-    LS_send_email
-  elif clientmessage.method == "Letter":
-    client_address_checked
-    if send_via_postalmethods == "PostalMethods":
-      LS_send_letter_via_postalmethods
-    else:
-      LS_send_letter
-  all_done
----
-code: | 
-  # check for client address
-  if clientmessage.recipient == "client":
-    if defined('client.mailing_address_text'):
-      if client.mailing_address_text is not None:
-        if defined('client.address_text'):
-          if not client.mailing_address_text == client.address_text:
-            client_address_confirmed
-        else:
-          client_address_confirmed
-    
-  client_address_checked = True
----
-code: |
-  if '<' in initiator.email:
-    start_email = initiator.email.split('<')[1]
-    finish_email = start_email.split('>')[0]
-    initiator.email = finish_email
-  initiator_email_checked = True
----
-code: |
-  # this is for emails generated and sent to recipient
-  # log("trying to send email with body of " + clientmessage.text + " and a subject of " + value(clientmessage.textoption).subject + " to client " + str(client.name) + ", " + client.email + " and to initiator " + str(initiator.name) + ", " + initiator.email + " and to LSCAse " + str(LSCase.name) + ", " + LSCase.email )
-  if bcc_case_email:
-    if attachments_yes:
-      if clientmessage.recipient == "client":
-        email_sent_ok = send_email(to=[client], cc=[initiator], bcc=[LSCase], template=editted_letter, attachments=[email_attachment_files])
-      elif clientmessage.recipient == "advocate":
-        email_sent_ok = send_email(to=[advocate], cc=[initiator], bcc=[LSCase], template=editted_letter, attachments=[email_attachment_files])
-      elif clientmessage.recipient == "pbadvocate":
-        email_sent_ok = send_email(to=[pbadvocate], cc=[initiator], bcc=[LSCase], template=editted_letter, attachments=[email_attachment_files])
-    else: 
-      if clientmessage.recipient == "client":
-        email_sent_ok = send_email(to=[client], cc=[initiator], bcc=[LSCase], template=editted_letter)
-      elif clientmessage.recipient == "advocate":
-        email_sent_ok = send_email(to=[advocate], cc=[initiator], bcc=[LSCase], template=editted_letter)
-      elif clientmessage.recipient == "pbadvocate":
-        email_sent_ok = send_email(to=[pbadvocate], cc=[initiator], bcc=[LSCase], template=editted_letter)
+  # Retrieve LegalServer information
+  raise_errors_getting_legalserver_data
+  parse_client_data
+  parse_legalserver_assignment_data
+  parse_legalserver_case_data
+  parse_legalserver_primary_assignment
+  parse_legalserver_pro_bono_assignments
+  parse_legalserver_current_user
+
+  # Set optional defaults
+  check_for_defaults
+
+  # Determine recipient
+  recipient_copied
+
+  # Determine sender
+  check_primary_and_current
+  client_message.sender
+  sender_copied
+
+  # Select letter or email
+  client_message.method
+  client_message.textoption
+  client_message.text
+  letter_edits_completed
+
+  # Determine delivery workflow
+  if client_message.method == "Email":
+    email_sent
   else:
-    if attachments_yes:
-      if clientmessage.recipient == "client":
-        email_sent_ok = send_email(to=[client], cc=[initiator, LSCase], template=editted_letter, attachments=[email_attachment_files])
-      elif clientmessage.recipient == "advocate":
-        email_sent_ok = send_email(to=[advocate], cc=[initiator, LSCase], template=editted_letter, attachments=[email_attachment_files])
-      elif clientmessage.recipient == "pbadvocate":
-        email_sent_ok = send_email(to=[pbadvocate], cc=[initiator, LSCase], template=editted_letter, attachments=[email_attachment_files])
-    else: 
-      if clientmessage.recipient == "client":
-        email_sent_ok = send_email(to=[client], cc=[initiator, LSCase], template=editted_letter)
-      elif clientmessage.recipient == "advocate":
-        email_sent_ok = send_email(to=[advocate], cc=[initiator, LSCase], template=editted_letter)
-      elif clientmessage.recipient == "pbadvocate":
-        email_sent_ok = send_email(to=[pbadvocate], cc=[initiator, LSCase], template=editted_letter)
+    client_message.letterhead
+    client_message.delivery_method
+    final_letter
+
+---
+comment: |
+  Default settings for the interview.
+  Uncomment and modify any defaults that are appropriate.
+code: |
+  # client_message.planned_recipient = 'client'
+  # client_message.method = 'Letter'
+  # client_message.sender = 'current_user'
+  # client_message.textoption = 'CustomLetter'
+  # client_message.delivery_method = 'LegalServer'
+
+  check_for_defaults = True
+
+---
+question: |
+  Who is the recipient?
+fields:
+  - Recipient: client_message.planned_recipient
+    datatype: radio
+    code: |
+      potential_recipients
+id: planned_recipient
+
 ---
 code: |
-  # this is for emails generated and sent to recipient and sent via PostalMethods
-  if clientmessage.recipient == "client":
-    email_sent_ok_to_postalmethods = send_email(to=[postalmethods], cc=[initiator], bcc=[LSCase], template=editted_letter_postal, attachments=letter_to_client_via_postalmethods.pdf)
-  elif clientmessage.recipient == "advocate":
-    email_sent_ok_to_postalmethods = send_email(to=[postalmethods], cc=[initiator], bcc=[LSCase], template=editted_letter_postal, attachments=letter_to_advocate_via_postalmethods.pdf)
-  elif clientmessage.recipient == "pbadvocate":
-    email_sent_ok_to_postalmethods = send_email(to=[postalmethods], cc=[initiator], bcc=[LSCase], template=editted_letter_postal, attachments=letter_to_pbadvocate_via_postalmethods.pdf)
+  potential_recipients = []
+
+  potential_recipients.append({
+    'client': client.name.full() + ', Client'
+  })
+
+  potential_recipients.append({
+    'primary': legalserver_primary_assignment.name.full() + ', Primary Assignment'
+  })
+
+  potential_recipients.append({
+    'current': legalserver_current_user.name.full() + ', Current User'
+  })
+
+  if number_of_pro_bono_assignments > 0:
+    potential_recipients.append({
+      'first_pro_bono': legalserver_first_pro_bono_assignment.name.full() + ', First Pro Bono User'
+    })
+
+    if number_of_pro_bono_assignments > 1:
+      potential_recipients.append({
+        'latest_pro_bono': legalserver_latest_pro_bono_assignment.name.full() + ', Latest Pro Bono User'
+      })
 
 ---
-template: LetterGenerated
-subject: Letter Generated by Docassemble
-content: | 
-  The attached letter was generated by docassemble for this case. 
+code: |
+  # Copy the selected recipient into a standardized object.
 
-  It is to be sent by mail to ${ clientmessage.recipient }. Any attachments included with the mailed letter need to be referenced in a separate attachment/case note. 
+  if client_message.planned_recipient == 'client':
+    recipient = client.copy_deep('recipient')
+
+  elif client_message.planned_recipient == 'primary':
+    recipient = legalserver_primary_assignment.copy_deep('recipient')
+
+  elif client_message.planned_recipient == 'current':
+    recipient = legalserver_current_user.copy_deep('recipient')
+
+  elif client_message.planned_recipient == 'first_pro_bono':
+    recipient = legalserver_first_pro_bono_assignment.copy_deep('recipient')
+
+  elif client_message.planned_recipient == 'latest_pro_bono':
+    recipient = legalserver_latest_pro_bono_assignment.copy_deep('recipient')
+
+  recipient_copied = True
+
+---
+question: |
+  Method
+subquestion: |
+  How do you want to send the message to the recipient?
+field: client_message.method
+buttons:
+  - Email
+  - Letter
+id: method
+
+---
+question: |
+  Sender
+subquestion: |
+  Who is the sender?
+field: client_message.sender
+buttons:
+  - "${ legalserver_primary_assignment.name.full() }, Primary Assignment": primary
+  - "${ legalserver_current_user.name.full() }, Current User": current_user
+id: sender_question
+
+---
+code: |
+  if client_message.sender == 'primary':
+    sender = legalserver_primary_assignment.copy_deep('sender')
+  else:
+    sender = legalserver_current_user.copy_deep('sender')
+
+  sender_copied = True
+
+---
+code: |
+  # If the primary assignment and current user are the same,
+  # no sender selection is necessary.
+
+  if legalserver_primary_assignment.name.full() == legalserver_current_user.name.full():
+    client_message.sender = 'current_user'
+
+  check_primary_and_current = True
+
+---
+question: |
+  Which letter would you like to send?
+field: client_message.textoption
+choices:
+  - Custom Letter: CustomLetter
+id: textoption
+
+---
+template: CustomLetter
+subject: |
+  Custom Letter
+content: |
+  ${ client_message.text }
+
+  Sincerely,
+
+  [BR]
+  [BR]
+
+  ${ sender }
+
+---
+question: |
+  Review and edit your message
+subquestion: |
+  **Recipient:** ${ recipient }
+
+  **Email:** ${ recipient.email }
+
+  **Subject:** ${ value(client_message.textoption).subject }
+
+fields:
+  - no label: client_message.text
+    datatype: area
+    rows: 20
+    default: |
+      ${ value(client_message.textoption) }
+
+continue button field: letter_edits_completed
+id: edit_letter
+
 ---
 template: editted_letter
-subject: | 
-  ${ value(clientmessage.textoption).subject }
-content: | 
-  ${ clientmessage.text }
+subject: |
+  ${ value(client_message.textoption).subject }
+content: |
+  ${ client_message.text }
+
 ---
-template: editted_letter_postal
-subject: | 
-  ${ funding_code } - ${ value(clientmessage.textoption).subject }
-content: | 
-  ${ clientmessage.text }
+code: |
+  # Send the email to the selected recipient.
+  # The current user and primary assignment are copied on the email.
+  # The LegalServer case email is blind carbon copied.
+
+  email_sent_ok = send_email(
+    to=[recipient],
+    cc=[
+      legalserver_current_user,
+      legalserver_primary_assignment
+    ],
+    bcc=[legalserver_case.email],
+    template=editted_letter
+  )
+
+  email_sent = True
+
+---
+question: |
+  Email Sent
+subquestion: |
+  % if email_sent_ok:
+  The email was successfully sent.
+  The LegalServer case was blind carbon copied.
+  % else:
+  The email was not successfully sent.
+  No email delivery confirmation was received.
+  % endif
+
+  [Return to the LegalServer Case](${ legalserver_case.profile_url })
+
+buttons:
+  - Exit: exit
+event: email_sent
+id: email_sent
+
+---
+question: |
+  Letterhead
+fields:
+  - Which Letterhead do you want to use?: client_message.letterhead
+    datatype: radio
+    code: |
+      list_templates()
+id: letterhead
+
+---
+question: |
+  Delivery Method
+subquestion: |
+  How should this letter be delivered?
+field: client_message.delivery_method
+buttons:
+  - Save to LegalServer: LegalServer
+  - Send through PostalMethods: PostalMethods
+id: delivery_method
+
+---
+attachment:
+  name: generated_letter
+  filename: |
+    LegalServer_Letter_${ format_date(today(), format='yyyy-MM-dd') }
+  docx template file:
+    code: |
+      client_message.letterhead
+  valid formats:
+    - pdf
+    - docx
+  variable name: generated_letter
+
+---
+code: |
+  # Initialize PostalMethods recipient.
+  postalmethods.name.first = "Postal"
+  postalmethods.name.last = "Methods"
+  postalmethods.email = "send@secure.postalmethods.com"
+
+---
+code: |
+  # Send the generated PDF to PostalMethods.
+  # The client address must be included in the selected letterhead.
+
+  if client_message.delivery_method == "PostalMethods":
+    postalmethods_sent_ok = send_email(
+      to=[postalmethods],
+      cc=[legalserver_current_user],
+      bcc=[legalserver_case.email],
+      template=editted_letter,
+      attachments=[generated_letter.pdf]
+    )
+
+---
+code: |
+  # Upload the generated letter to the LegalServer case.
+  # Both PDF and DOCX versions are saved.
+
+  if client_message.delivery_method == "LegalServer":
+    add_file_to_LS = post_file_to_legalserver_documents_webhook(
+      legalserver_site=legalserver_site,
+      file_path=zip_file(
+        generated_letter.pdf,
+        generated_letter.docx,
+        filename='files.zip'
+      ).path(),
+      legalserver_matter_uuid=legalserver_matter_uuid
+    )
+
+    file_submitted_to_LS = True
+  else:
+    file_submitted_to_LS = False
+
+---
+question: |
+  Generated Letter
+subquestion: |
+  ${ generated_letter }
+
+  % if client_message.delivery_method == "LegalServer":
+  % if file_submitted_to_LS:
+  The letter was submitted to the LegalServer case as both PDF and DOCX files.
+  % else:
+  There was an error uploading the letter to LegalServer.
+  % endif
+  % elif client_message.delivery_method == "PostalMethods":
+  % if postalmethods_sent_ok:
+  The letter was successfully sent to PostalMethods for mailing.
+  % else:
+  The letter was not successfully sent to PostalMethods.
+  % endif
+  % endif
+
+  [Return to the LegalServer Case](${ legalserver_case.profile_url })
+
+event: final_letter
+buttons:
+  - Exit: exit
+id: final_letter
+
+---
+generic object: Individual
+question: |
+  ${ capitalize(x.possessive('address')) }
+fields:
+  - Address: x.address.address
+    address autocomplete: True
+  - Unit: x.address.unit
+    required: False
+  - City: x.address.city
+  - State: x.address.state
+    code: |
+      states_list()
+    default: TX
+  - ZIP: x.address.zip
+  - County: x.address.county
+    required: False
+id: address
+
+---
+generic object: DACatchAll
+question: |
+  What is ${ x.object_name() }?
+fields:
+  - no label: x.value
+validation code: |
+  define(x.instanceName, x.value)
+
+---
+if: |
+  x.context == 'float' or (x.context == 'add' and isinstance(x.operand, float))
+generic object: DACatchAll
+question: |
+  How much is ${ x.object_name() }?
+fields:
+  - Amount: x.value
+    datatype: currency
+validation code: |
+  define(x.instanceName, x.value)
+
+---
+if: |
+  x.context == 'int' or (x.context == 'add' and isinstance(x.operand, int))
+generic object: DACatchAll
+question: |
+  How much is ${ x.object_name() }?
+fields:
+  - Amount: x.value
+    datatype: integer
+validation code: |
+  define(x.instanceName, x.value)
+
+---
+if: |
+  x.context == 'str' and x.instanceName.lower() == 'signature'
+generic object: DACatchAll
+question: |
+  Sign your name
+signature: x.value
+validation code: |
+  define(x.instanceName, x.value)
+
+---
+if: |
+  "time" in x.instanceName.lower()
+generic object: DACatchAll
+question: |
+  What time is ${ x.object_name() }?
+fields:
+  - Time: x.value
+    datatype: time
+validation code: |
+  define(x.instanceName, x.value)
+
+---
+if: |
+  "date" in x.instanceName.lower()
+generic object: DACatchAll
+question: |
+  What date is ${ x.object_name() }?
+fields:
+  - Date: x.value
+    datatype: date
+validation code: |
+  define(x.instanceName, x.value)
+
 ---
 event: review_answers
 question: |
   Revisit questions
 subquestion: |
-  These are the questions you have
-  answered so far.  Click to revisit.
+  These are the questions you have answered so far.
+  Click to revisit them.
 review:
   - Client: client.name
   - Client email: client.email
-  - Advocate: advocate.name
-  - Advocate email: advocate.email
-  - Pro Bono volunteer: pbadvocate.name
-  - Pro Bono volunteer email: pbadvocate.email
-  - Letter Text: clientmessage.text
-  - Letter method: clientmessage.letter
-  - Language: clientmessage.language
-  - Letter Recipient: clientmessage.recipient
-  - Client Address: client.address
----
-code: |
-  if clientmessage.recipient == "client":
-    clientmessage.toline = greeting(client, with_punctuation=False, language=client.language)
-  elif clientmessage.recipient == "pbadvocate":
-    if pbadvocate.gender == "male":
-      pbadvocate.salutation_text = "Mr."
-    elif pbadvocate.gender == "female":  
-      pbadvocate.salutation_text = "Ms."
-    else: 
-      pbadvocate.salutation_text = pbadvocate.name.first
-    clientmessage.toline = "Dear " + capitalize(pbadvocate.salutation_text) + " " + capitalize(pbadvocate.name.last)
----
-code: |
-  if clientmessage.recipient == "client":
-    clientmessage.recipientname = client.name
-  elif clientmessage.recipient == "pbadvocate":
-    clientmessage.recipientname = pbadvocate.name
----
-code: |
-  if clientmessage.sender == "advocate":
-    clientmessage.fromline = advocate.name 
-  elif clientmessage.sender == "initiator":
-    clientmessage.fromline =  initiator.name
----
-code: |
-  LSCase.name.first = "LegalServer"
-  LSCase.name.last = "Case"
-  if defined('ls_fields.case_email'):
-    LSCase.email = ls_fields.case_email
-  
----
-question: | 
-  What is the LegalServer Case Email Address?
-fields: 
-  - Email: LSCase.email
-    datatype: email
----
-code: | 
-  postalmethods.name.first = "Postal"
-  postalmethods.name.last = "Methods"
-  postalmethods.email = "send@secure.postalmethods.com"
----
-code: | 
-  if defined('ls_fields.legal_problem_code'):
-    legal_problem_code_num = int(ls_fields.legal_problem_code[0:2])
-    if defined('ls_fields.special_legal_problem_code'):
-      if ls_fields.special_legal_problem_code[4] == " ":
-        special_legal_problem_code_num = int(ls_fields.special_legal_problem_code[0:3])
-      else:
-        special_legal_problem_code_num = int(ls_fields.special_legal_problem_code[0:4])
-      if ls_fields.special_legal_problem_code == "N/A":
-        LPC = ls_fields.legal_problem_code
-      else: 
-        LPC = ls_fields.special_legal_problem_code
-    else:
-      LPC = ls_fields.legal_problem_code
-  else:
-    LPC = "Legal Problem Code"
----
-code: | 
-  if defined('pbadvocate.name.last'):
-    the_pbadvocate = pbadvocate.name
-  else:
-    the_pbadvocate = "There is no Pro Bono Volunteer"
----
-code: |
-  if defined('ls_fields.casenumber'):
-    casenumber = ls_fields.casenumber
----
-code: |
-  # this is for letters generated, printed, and saved in case file
-  email_copy_sent_ok = send_email(to=LSCase, template=LetterGenerated, attachments=[letterhead_choice.pdf, letterhead_choice.docx])
+  - Recipient: recipient.name
+  - Recipient email: recipient.email
+  - Sender: sender.name
+  - Letter text: client_message.text
+  - Method: client_message.method
+  - Letter template: client_message.textoption
+  - Letterhead: client_message.letterhead
+  - Delivery method: client_message.delivery_method
+id: review_answers
