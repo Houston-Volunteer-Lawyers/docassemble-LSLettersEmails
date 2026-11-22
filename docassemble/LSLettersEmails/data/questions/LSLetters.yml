@@ -1,7 +1,9 @@
 include: 
+  - docassemble.LegalServerLink:data/questions/LSLink.yml 
   - docassemble.gbls:basic-questions-gbls.yml
   - docassemble.LSLettersEmails:LSLetters-customize.yml
   - docassemble.LSLettersEmails:LSLetters-questions.yml
+  
 ---
 modules:
   - .greeting
