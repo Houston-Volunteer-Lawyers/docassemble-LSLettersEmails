@@ -1,12 +1,46 @@
 ---
+metadata:
+  title: |
+    Letters (Converted)
+  short title: |
+    Letters
+  description: |
+    Sample letter/email interview, converted with all questions preserved.
+  authors:
+    - organization: LegalServer
+  revision_date: 2024-02-11
+  require login: True
+---
+features:
+  use catchall: True
+  temporary session: true
+---
+include:
+  - LSLink.yml
+---
+objects:
+  - clientmessage: DAObject
+---
+mandatory: True
+code: |
+  # TODO: Add your LegalServer data-loading code here, e.g.:
+  # parse_client_data
+  # parse_legalserver_case_data
+  # parse_legalserver_assignment_data
+  # parse_legalserver_primary_assignment
+  # parse_legalserver_pro_bono_assignments
+  # parse_legalserver_current_user
+  pass
+---
 question: |
   Method
 subquestion: |
   How do you want to send the message to the recipient?
 field: clientmessage.method
-buttons: 
+buttons:
   - Email
   - Letter
+id: method
 ---
 # question: |
 #   Case Email
@@ -18,37 +52,42 @@ buttons:
 ---
 generic object: Individual
 question: |
-  ${capitalize(x.possessive('email address'))}
+  ${ capitalize(x.possessive('email address')) }
 fields:
   - Email: x.email
     datatype: email
+id: individual_email
 ---
 generic object: Individual
 question: |
-  ${capitalize(x.possessive('phone number'))}
+  ${ capitalize(x.possessive('phone number')) }
 fields:
   - phone number: x.phone_number
     validate: phone_number_is_valid
+id: individual_phone
 ---
 generic object: Individual
 question: |
-  ${capitalize(x.possessive('firm'))}
+  ${ capitalize(x.possessive('firm')) }
 fields:
   - firm: x.firm
+id: individual_firm
 ---
 generic object: Individual
 question: |
-  ${capitalize(x.possessive('gender'))}
+  ${ capitalize(x.possessive('gender')) }
 field: x.gender
-choices: 
+choices:
   - Male: male
   - Female: female
   - Other: neutral
+id: individual_gender
 ---
 question: |
   Case Number
 fields:
   - Case Number: casenumber
+id: case_number
 ---
 question: |
   Recipient
@@ -59,7 +98,7 @@ subquestion: |
 
   % if defined('client.email'):
   Email: ${ client.email }
-  % else: 
+  % else:
   Email: No Client email address
   % endif
 
@@ -68,52 +107,55 @@ subquestion: |
 
     % if defined('pbadvocate.email'):
   Email: ${ pbadvocate.email }
-    % else: 
+    % else:
   Email: No volunteer email address
     % endif
   % endif
 field: clientmessage.recipient
-buttons: 
+buttons:
   - "${ client.name.full() }, Client": client
- # - "${ advocate.name.full() }, advocate": advocate
   - "${ the_pbadvocate }, Pro Bono Volunteer": pbadvocate
+id: recipient
 ---
 question: |
   Sender
-subquestion: 
+subquestion: |
   Who is the Sender?
 field: clientmessage.sender
-buttons: 
+buttons:
   - "${ advocate.name.full() }, advocate": advocate
   - "${ initiator.name.full() }, user": initiator
+id: sender
 ---
-question: | 
-  Language  
-subquestion: 
-  What language should the letter be in?  
+question: |
+  Language
+subquestion: |
+  What language should the letter be in?
 field: clientmessage.language
-choices: 
+choices:
   - English: en
     default: True
   - Spanish: es
   - Chinese: zo
   - Vietnamese: vi
+id: letter_language
 ---
-question: | 
-  Language  
-subquestion: 
-  What language does the client speak?  
+question: |
+  Language
+subquestion: |
+  What language does the client speak?
 field: client.language
-choices: 
+choices:
   - English: en
     default: True
   - Spanish: es
   - Chinese: zo
   - Vietnamese: vi
+id: client_language
 ---
 generic object: Individual
 question: |
-  ${capitalize(x.possessive('address'))}
+  ${ capitalize(x.possessive('address')) }
 fields:
   - address: x.address.address
     address autocomplete: True
@@ -127,17 +169,18 @@ fields:
   - zip: x.address.zip
   - county: x.address.county
     required: False
+id: individual_address
 ---
 question: |
-  ${capitalize(client.possessive('address'))}
-subquestion: | 
+  ${ capitalize(client.possessive('address')) }
+subquestion: |
   Please confirm the client's address. The fields below auto-populate with the client's address from LegalServer (and not their mailing address).
-  
+
   % if defined('client.mailing_address_text'):
   Mailing Address from LegalServer: **${ client.mailing_address_text }**
   % endif
-  
-  The address indicated below is the one that will appear on the letter. 
+
+  The address indicated below is the one that will appear on the letter.
 fields:
   - address: client.address.address
     address autocomplete: True
@@ -151,18 +194,19 @@ fields:
   - zip: client.address.zip
   - county: client.address.county
     required: False
-continue button field: client_address_confirmed    
+continue button field: client_address_confirmed
+id: client_address_confirmed_q
 ---
-question: | 
+question: |
   Is this the correct letter?
 subquestion: |
   % if clientmessage.recipient == "pbadvocate":
   Recipient: ${ pbadvocate }
-  
+
   Email: ${ pbadvocate.email }
-  % else: 
+  % else:
   Recipient: ${ client }
-  
+
   Email: ${ client.email }
   % endif
 
@@ -171,119 +215,137 @@ subquestion: |
   ${ value(clientmessage.textoption) }
 yesno: correct_letter_text
 section: letter
-ga id: confirm_letter
+id: confirm_letter
 ---
-question: | 
+question: |
   Any Edits?
 subquestion: |
   % if clientmessage.recipient == "pbadvocate":
   Recipient: ${ pbadvocate }
 
   Email: ${ pbadvocate.email }
-  % else: 
+  % else:
   Recipient: ${ client }
-  
+
   Email: ${ client.email }
   % endif
 
   % if clientmessage.method == "Letter":
     % if send_via_postalmethods:
-  Since this is being sent via PostalMethods, please add a '/s/ your name' line in between the [BR] tags in the signature line. It should be on a separate line in between the two. 
+  Since this is being sent via PostalMethods, please add a '/s/ your name' line in between the [BR] tags in the signature line. It should be on a separate line in between the two.
     % endif
   % endif
 
-  Subject: ${ value(clientmessage.textoption).subject } 
-fields: 
+  Subject: ${ value(clientmessage.textoption).subject }
+fields:
   - no label: clientmessage.text
     datatype: area
     rows: 20
     default: ${ value(clientmessage.textoption) }
 section: letter
-ga id: edit_letter
+id: edit_letter
 ---
 question: |
   All Done
-ga id: all_done
 subquestion: |
   You're all done. Please feel free to close this window.
 section: conclusion
 buttons:
   - Exit: exit
 sets: all_done
+id: all_done
 ---
 question: |
   Email Sent
 field: LS_send_email
-subquestion: | 
+subquestion: |
   % if email_sent_ok:
   Email sent to ${ clientmessage.recipient } and the case notes.
   % else:
     % if email_copy_sent_ok:
-  Error sending email to to ${ clientmessage.recipient }. It can be downloaded as letter instead of an email either as a **[PDF](${ letterhead_choice.pdf.url_for() })** or a **[DOCX](${ letterhead_choice.docx.url_for() })** file. The letters were sent to the case notes.
-  
-  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope. 
-    % else: 
-  Error sending email to to ${ clientmessage.recipient }. It can be downloaded as letter instead of an email either as a **[PDF](${ letterhead_choice.pdf.url_for() })** or a **[DOCX](${ letterhead_choice.docx.url_for() })** file. The letters werenot sent to the case
-  
-  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope. 
+  Error sending email to ${ clientmessage.recipient }. It can be downloaded as letter instead of an email either as a **[PDF](${ letterhead_choice.pdf.url_for() })** or a **[DOCX](${ letterhead_choice.docx.url_for() })** file. The letters were sent to the case notes.
+
+  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope.
+    % else:
+  Error sending email to ${ clientmessage.recipient }. It can be downloaded as letter instead of an email either as a **[PDF](${ letterhead_choice.pdf.url_for() })** or a **[DOCX](${ letterhead_choice.docx.url_for() })** file. The letters were not sent to the case.
+
+  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope.
     % endif
   % endif
 section: sent
-ga id: email_sent
+id: email_sent
 ---
 question: |
   Letter Generated
-subquestion: | 
+subquestion: |
   % if email_copy_sent_ok:
-  The letter was generated and sent to the case email. It can also be downloaded as a [PDF](${ letterhead_choice.pdf.url_for() }) or a [DOCX](${ letterhead_choice.docx.url_for() }) file. 
-  % else: 
+  The letter was generated and sent to the case email. It can also be downloaded as a [PDF](${ letterhead_choice.pdf.url_for() }) or a [DOCX](${ letterhead_choice.docx.url_for() }) file.
+  % else:
   The letter was generated and *not* sent to the case email. It can be downloaded as a [PDF](${ letterhead_choice.pdf.url_for() }) or a [DOCX](${ letterhead_choice.docx.url_for() }) file.
   % endif
 
-  Any attachments included with the mailed letter need to be referenced in a separate attachment/case note. 
-  
-  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope. 
+  Any attachments included with the mailed letter need to be referenced in a separate attachment/case note.
+
+  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope.
 field: LS_send_letter
 section: sent
-ga id: letter_generated
+id: letter_generated
 ---
 question: |
   Letter Generated
-subquestion: | 
+subquestion: |
   % if email_sent_ok_to_postalmethods:
-  The letter was generated and sent to PostalMethods & the case email. It can also be downloaded as a [PDF](${ letterhead_choice.pdf.url_for() }) or a [DOCX](${ letterhead_choice.docx.url_for() }) file. 
-  % else: 
+  The letter was generated and sent to PostalMethods & the case email. It can also be downloaded as a [PDF](${ letterhead_choice.pdf.url_for() }) or a [DOCX](${ letterhead_choice.docx.url_for() }) file.
+  % else:
   The letter was generated and *not* sent to PostalMethods & the case email. It can be downloaded as a [PDF](${ letterhead_choice.pdf.url_for() }) or a [DOCX](${ letterhead_choice.docx.url_for() }) file.
   % endif
 
-  Any attachments included with the mailed letter need to be referenced in a separate attachment/case note. 
-  
-  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope. 
+  Any attachments included with the mailed letter need to be referenced in a separate attachment/case note.
+
+  Note: PDF versions of the letter will not properly print an envelope from Google Chrome. It must be opened in your local PDF software or in Microsoft Word to properly print an envelope.
 field: LS_send_letter_via_postalmethods
 section: sent
-ga id: letter_generated_via_postalmethods
+id: letter_generated_via_postalmethods
 ---
 question: |
   Special Problem Code
 subquestion: |
-  What is the special problem code of the case? 
+  What is the special problem code of the case?
 field: ls_fields.special_legal_problem_code
+id: special_problem_code
 ---
 question: |
   Attachments
-fields: 
+fields:
   - Do you want to add any attachments to this email?: attachments_yes
     datatype: yesnoradio
   - Files to Attach: email_attachment_files
     datatype: files
     show if: attachments_yes
+id: attachments
 ---
 question: |
   How do you want to email LegalServer?
 field: bcc_case_email
-buttons: 
+buttons:
   - Blind Carbon Copy (BCC): True
   - Carbon Copy (CC): False
+id: bcc_case_email_q
+---
+question: |
+  Do you want to automate the letter via PostalMethods?
+field: send_via_postalmethods
+buttons:
+  - Print and Mail
+  - PostalMethods
+id: send_via_postalmethods_q
+---
+question: |
+  What is the funding code for this mail?
+fields:
+  - no label: funding_code
+    datatype: integer
+id: funding_code_q
 ---
 generic object: DACatchAll
 question: |
@@ -345,17 +407,3 @@ fields:
     datatype: date
 validation code: |
   define(x.instanceName, x.value)
----
-question: |
-  Do you want to automate the letter via PostalMethods?
-field: send_via_postalmethods
-buttons:
-  - Print and Mail
-  - PostalMethods
----
-question: |
-  What is the funding code for this mail?
-fields:
-  - no label: funding_code
-    datatype: integer
----
