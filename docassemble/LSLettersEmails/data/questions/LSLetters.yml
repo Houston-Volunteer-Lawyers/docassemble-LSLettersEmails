@@ -75,7 +75,7 @@ code: |
 
   # Determine delivery workflow
   if client_message.method == "Email":
-    email_sent
+    show_email_result
   else:
     client_message.letterhead
     client_message.delivery_method
@@ -205,7 +205,9 @@ template: CustomLetter
 subject: |
   Custom Letter
 content: |
-  ${ client_message.text }
+  Dear ${ recipient.name.full() }:
+
+  [Type your message here]
 
   Sincerely,
 
@@ -229,7 +231,7 @@ fields:
     datatype: area
     rows: 20
     default: |
-      ${ value(client_message.textoption) }
+      ${ value(client_message.textoption).content }
 
 continue button field: letter_edits_completed
 id: edit_letter
@@ -275,7 +277,7 @@ subquestion: |
 
 buttons:
   - Exit: exit
-event: email_sent
+event: show_email_result
 id: email_sent
 
 ---
