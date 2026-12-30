@@ -12,7 +12,7 @@ metadata:
     This interview guides a LegalServer user in sending letters
     or emails to clients, advocates, and pro bono volunteers.
   authors:
-    - name: Houston Volunteer Lawyers
+    - name: HVL
       organization: Houston Volunteer Lawyers
   revision_date: 2026-11-22
   require login: True
